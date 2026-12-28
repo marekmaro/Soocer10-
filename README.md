@@ -8,7 +8,7 @@ Działa po polsku i po holendersku.
 - układa trening do miejsca, pogody, czasu, sił i tego, czy dziecko ćwiczy samo,
 - 81 ćwiczeń z animacją, w tym „Tarcza”: rozgrzewka ochronna oparta na FIFA 11+ Kids (7 ćwiczeń, 5 poziomów),
 - wybór rodzaju treningu: technika, praca nóg, padanie, 1 na 1 i okrzyki, gra nogami, refleks, koordynacja, szybkość, siła, małe gry,
-- plan na 12 tygodni, test startowy i krótki test co tydzień,
+- plan na 12 tygodni, test startowy i test co tydzień: lista rzeczy, rozgrzewka i wyjaśnienie przed każdą próbą,
 - monety, poziomy i odznaki,
 - część dla rodzica: objawy przeciążenia, zasady meczu PZPN i KNVB, przypomnienia w kalendarzu, źródła.
 

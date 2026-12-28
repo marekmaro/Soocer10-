@@ -396,16 +396,34 @@
   ];
   const WORLDS = [['Świat 1: Podstawy', 'Wereld 1: De basis'], ['Świat 2: Akcja', 'Wereld 2: Actie'], ['Świat 3: Mecz', 'Wereld 3: De wedstrijd']];
 
-  // ---- Tests (same ones before the cycle and every week)
+  // ---- Tests (same ones before the cycle and every week). kd: time (count yourself), hits (tap each throw), tries (best of three), legs (stopwatch per leg), pad (on screen)
   const fr = id => X.find(e => e.id === id);
   const TESTS = [
-    { id: 'catch', th: 'stance', secs: 30, max: 60, ex: 'toss', nm: ['Chwyty w 30 sekund', 'Vangen in 30 seconden'], u: ['chwytów', 'keer gevangen'], how: ['Podrzucaj piłkę wyżej niż głowa i łap oburącz.|Policz udane chwyty.', 'Gooi de bal hoger dan je hoofd en vang met twee handen.|Tel hoe vaak je vangt.'] },
-    { id: 'feet', th: 'feet', secs: 20, max: 60, ex: 'shuffle', nm: ['Szybkie nogi, 20 sekund', 'Snelle voeten, 20 seconden'], u: ['dotknięć', 'keer getikt'], how: ['Ustaw dwa znaczniki 3 metry od siebie.|Poruszaj się krokiem dostawnym i dotykaj ich ręką. Policz dotknięcia.', 'Zet twee markeringen 3 meter uit elkaar.|Beweeg met aansluitpassen en tik ze aan. Tel hoe vaak je tikt.'] },
-    { id: 'jump', th: 'legs', max: 300, ex: 'longjump', nm: ['Skok w dal z miejsca', 'Verspringen uit stand'], u: ['cm', 'cm'], how: ['Skocz obunóż 3 razy.|Zmierz od linii do pięt. Wpisz najlepszy skok.', 'Spring 3 keer met twee voeten.|Meet van de lijn tot je hielen. Vul je beste sprong in.'] },
-    { id: 'balance', th: 'balance', secs: 60, up: 1, max: 60, ex: 'stork', nm: ['Bocian z zamkniętymi oczami', 'Ooievaar met ogen dicht'], u: ['s', 's'], how: ['Stań na jednej nodze, zamknij oczy i ręce na biodra.|Stop, gdy dotkniesz ziemi. Zmierz obie nogi i wpisz słabszy wynik.', 'Sta op één been, ogen dicht, handen in je zij.|Stop als je de grond raakt. Meet beide benen en vul de laagste tijd in.'] },
-    { id: 'aim', th: 'kick', max: 10, ex: 'rollout', nm: ['Celny wyrzut', 'Zuiver uitrollen'], u: ['z 10', 'van de 10'], how: ['Zrób bramkę z butów szeroką na 50 cm, 5 metrów od ciebie.|Potocz piłkę 10 razy i policz trafienia.', 'Maak een doeltje van schoenen, 50 cm breed, op 5 meter.|Rol 10 keer en tel je treffers.'] },
-    { id: 'reflex', th: 'react', low: 1, max: 1500, game: 1, ex: 'dropcatch', nm: ['Refleks na ekranie', 'Reflex op het scherm'], u: ['ms', 'ms'], how: ['Czekaj, aż pojawi się piłka.|Dotknij ekranu jak najszybciej. Masz 5 prób.', 'Wacht tot de bal verschijnt.|Tik zo snel mogelijk op het scherm. Je hebt 5 pogingen.'] }
+    { id: 'catch', kd: 'time', th: 'stance', secs: 30, max: 60, ex: 'toss', nm: ['Chwyty w 30 sekund', 'Vangen in 30 seconden'], u: ['chwytów', 'keer gevangen'], chk: ['pewny chwyt', 'goed vangen'],
+      how: ['Stań prosto z piłką w obu rękach.|Podrzuć ją wyżej niż głowa i złap oburącz.|Powtarzaj, aż usłyszysz sygnał końca.', 'Sta rechtop met de bal in twee handen.|Gooi de bal hoger dan je hoofd en vang hem met twee handen.|Ga door tot je de eindtoon hoort.'],
+      ok: ['Piłka leci wyżej niż głowa i łapiesz ją dwiema rękami.', 'De bal gaat hoger dan je hoofd en je vangt hem met twee handen.'], no: ['Piłka spada na ziemię albo rzut jest za niski.', 'De bal valt op de grond of je gooit te laag.'],
+      cnt: ['Licz udane chwyty', 'Tel elke goede vangst'], q: ['Ile było udanych chwytów?', 'Hoe vaak heb je goed gevangen?'] },
+    { id: 'feet', kd: 'time', th: 'feet', secs: 20, max: 60, ex: 'shuffle', dia: 1, nm: ['Szybkie nogi, 20 sekund', 'Snelle voeten, 20 seconden'], u: ['dotknięć', 'keer getikt'], chk: ['szybkie nogi', 'snelle voeten'],
+      how: ['Połóż dwa buty 3 metry od siebie i stań przy jednym.|Przesuwaj się bokiem do drugiego buta i dotknij go ręką.|Wracaj tak samo. Powtarzaj, aż usłyszysz sygnał końca.', 'Leg twee schoenen 3 meter uit elkaar en ga bij één schoen staan.|Schuif zijwaarts naar de andere schoen en tik hem aan met je hand.|Ga zo terug. Ga door tot je de eindtoon hoort.'],
+      ok: ['Ręka dotyka buta. Każde dotknięcie to 1 punkt.', 'Je hand raakt de schoen. Elke tik is 1 punt.'], no: ['Ręka nie sięga buta albo nogi się krzyżują.', 'Je hand raakt de schoen niet of je kruist je voeten.'],
+      cnt: ['Licz dotknięcia butów', 'Tel elke tik op een schoen'], q: ['Ile razy ręka dotknęła buta?', 'Hoe vaak tikte je een schoen aan?'] },
+    { id: 'aim', kd: 'hits', th: 'kick', max: 10, ex: 'rollout', dia: 1, nm: ['Celny wyrzut', 'Zuiver uitrollen'], u: ['z 10', 'van de 10'], chk: ['celność', 'zuiver mikken'],
+      how: ['Połóż dwa buty 50 cm od siebie. To twoja bramka.|Odejdź od niej na 5 metrów.|Potocz piłkę ręką po ziemi, tak żeby przejechała między butami.|Zrób to 10 razy. Po każdym rzucie dotknij „Trafiony” albo „Obok”.', 'Leg twee schoenen 50 cm uit elkaar. Dat is je doel.|Ga er 5 meter vandaan staan.|Rol de bal met je hand over de grond tussen de schoenen door.|Doe dit 10 keer. Tik na elke worp op „Raak” of „Mis”.'],
+      ok: ['Piłka przejeżdża między butami, nawet gdy dotknie buta.', 'De bal rolt tussen de schoenen door, ook als hij een schoen raakt.'], no: ['Piłka mija bramkę albo zatrzymuje się przed nią.', 'De bal gaat ernaast of stopt voor het doel.'],
+      q: ['Twoje trafienia', 'Jouw treffers'] },
+    { id: 'jump', kd: 'tries', th: 'legs', max: 300, ex: 'longjump', dia: 1, nm: ['Skok w dal z miejsca', 'Verspringen uit stand'], u: ['cm', 'cm'], chk: ['silne nogi', 'sterke benen'],
+      how: ['Naklej taśmę albo narysuj linię kredą. Stań palcami tuż za nią.|Zamachnij się rękami i skocz obiema nogami jak najdalej.|Wyląduj na obu stopach i nie ruszaj się.|Zmierzcie od linii do pięty, która jest bliżej. Masz 3 skoki.', 'Plak tape of teken een lijn met krijt. Ga met je tenen vlak achter de lijn staan.|Zwaai met je armen en spring met twee voeten zo ver mogelijk.|Land op twee voeten en sta stil.|Meet van de lijn tot de hiel die het dichtst bij de lijn is. Je hebt 3 sprongen.'],
+      ok: ['Lądujesz na obu stopach i stoisz pewnie.', 'Je landt op twee voeten en blijft staan.'], no: ['Przewracasz się, podpierasz ręką albo nadeptujesz linię.', 'Je valt, steunt met je hand of staat op de lijn.'],
+      safe: ['Skacz w butach. Nie skacz na mokrym ani śliskim.', 'Houd je schoenen aan. Spring niet op een natte of gladde vloer.'], q: ['Wpisz swoje skoki', 'Vul je sprongen in'] },
+    { id: 'balance', kd: 'legs', th: 'balance', secs: 60, up: 1, max: 60, ex: 'stork', fig: { ms: 1500, fr: [[{ t1: 72, k1: 84, a: 4, o: 46, e: 62, r: -18 }], [{ t1: 72, k1: 84, a: 4, o: 46, e: 62, w: 5, r: -18 }]] }, fig2: { ms: 1500, fr: [[{ t2: 72, k2: 84, a: 4, o: 46, e: 62, r: 18 }], [{ t2: 72, k2: 84, a: 4, o: 46, e: 62, w: -5, r: 18 }]] }, nm: ['Bocian z zamkniętymi oczami', 'Ooievaar met ogen dicht'], u: ['s', 's'], chk: ['równowaga', 'evenwicht'],
+      how: ['Stań na lewej nodze. Ręce połóż na biodrach.|Zamknij oczy, gdy usłyszysz sygnał startu.|Stój jak najdłużej, najwięcej 60 sekund.|Potem zrób to samo na prawej nodze.', 'Ga op je linkerbeen staan met je handen in je zij.|Doe je ogen dicht als je de starttoon hoort.|Blijf zo lang mogelijk staan, hoogstens 60 seconden.|Doe daarna hetzelfde op je rechterbeen.'],
+      ok: ['Stoisz na jednej nodze i masz zamknięte oczy.', 'Je staat op één been met je ogen dicht.'], no: ['Druga noga dotyka ziemi, otwierasz oczy albo zdejmujesz ręce z bioder. Wtedy: stop.', 'Je andere voet raakt de grond, je ogen gaan open of je handen gaan uit je zij. Dan: stop.'],
+      safe: ['Niech ktoś stoi obok. Odsuń się od mebli i ścian.', 'Laat iemand naast je staan. Blijf weg van meubels en muren.'], cnt: ['Dotknij STOP, gdy noga dotknie ziemi', 'Tik op STOP als de voet de grond raakt'], q: ['Twój czas', 'Jouw tijd'] },
+    { id: 'reflex', kd: 'pad', th: 'react', low: 1, max: 1500, game: 1, ex: 'dropcatch', dia: 1, nm: ['Refleks na ekranie', 'Reflex op het scherm'], u: ['ms', 'ms'], chk: ['refleks', 'snel reageren'],
+      how: ['Usiądź i połóż telefon przed sobą.|Dotknij dużego pola i czekaj.|Gdy pojawi się piłka, dotknij jej jak najszybciej.|Zrób to 5 razy. Wynik policzy się sam.', 'Ga zitten en leg de telefoon voor je neer.|Tik op het grote vlak en wacht.|Verschijnt de bal? Tik er zo snel mogelijk op.|Doe dit 5 keer. De score wordt vanzelf berekend.'],
+      ok: ['Dotykasz dopiero wtedy, gdy widzisz piłkę.', 'Je tikt pas als je de bal ziet.'], no: ['Dotykasz za wcześnie. Wtedy powtarzasz tę próbę.', 'Je tikt te vroeg. Dan doe je die poging opnieuw.'], q: ['Twój refleks', 'Jouw reflex'] }
   ];
+  const WARM = ['knees', 'jacks', 'round', 'hips', 'worm', 'toss']; // three minutes before the tests
 
   // ---- Shop. Prices are paid with coins from training only.
   const SHOP = [
@@ -432,5 +450,5 @@
     hairc: ['#2a1c14', '#6b4426', '#d9a441', '#b8481f', '#8f9aa5', '#2f6fe0'],
     hair: ['short', 'long', 'spiky', 'none'], face: ['smile', 'focus', 'wow']
   };
-  window.GK = { P, X, SK, TH, TYPES, MATCH, PLAN, WORLDS, TESTS, SHOP, FREE, ex: fr };
+  window.GK = { P, X, SK, TH, TYPES, MATCH, PLAN, WORLDS, TESTS, WARM, SHOP, FREE, ex: fr };
 })();
