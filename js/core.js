@@ -111,21 +111,23 @@
   C.streak = () => { const w = new Set(C.sessions().filter(s => s.k === 'gk').map(s => mon(s.d))); let m = mon(today()), n = 0; if (!w.has(m)) m = addD(m, -7); while (w.has(m)) { n++; m = addD(m, -7); } return n; };
   // how the app itself is used in the last n days, 0 = from the beginning
   C.usage = n => {
-    const all = Object.entries(S.use).map(([id, v]) => Object.assign({ id }, v)).filter(v => v.s > 0).sort((a, b) => b.at - a.at); if (!all.length) return null;
+    // a reload or a second window soon after is the same visit
+    const all = []; Object.values(S.use).filter(v => v.s > 0).sort((a, b) => a.at - b.at).forEach(v => { const p = all[0]; if (p && p.dv === v.dv && p.d === v.d && v.at - p.end < 9e5) { p.end = Math.max(p.end, v.end); p.s += v.s; p.ex += v.ex; p.fi += v.fi; for (const k in v.t) p.t[k] = (p.t[k] || 0) + v.t[k]; } else all.unshift(Object.assign({}, v, { t: Object.assign({}, v.t) })); });
+    if (!all.length) return null;
     const t = today(), first = all.reduce((q, v) => v.d < q ? v.d : q, t), a0 = n ? addD(t, 1 - n) : first, from = a0 > first ? a0 : first, len = diff(from, t) + 1, L = all.filter(v => v.d >= from), sum = l => l.reduce((q, v) => q + v.s, 0);
     const pa = addD(from, -len), before = n && len === n && pa >= first ? sum(all.filter(v => v.d >= pa && v.d < from)) : null, day = {}, scr = {}, dv = {}, hr = [0, 0, 0, 0];
     all.forEach(v => { const o = day[v.d] = day[v.d] || { s: 0, n: 0 }; o.s += v.s; o.n++; }); L.forEach(v => { for (const k in v.t) scr[k] = (scr[k] || 0) + v.t[k]; dv[v.dv] = (dv[v.dv] || 0) + v.s; const h = new Date(v.at).getHours(); hr[h < 6 || h >= 21 ? 3 : h < 12 ? 0 : h < 17 ? 1 : 2] += v.s; });
     return { L, all, first, from, len, s: sum(L), n: L.length, days: new Set(L.map(v => v.d)).size, max: L.reduce((q, v) => v.s > q.s ? v : q, L[0] || { s: 0 }), last: all[0], before, day, scr, dv, hr, ex: L.reduce((q, v) => q + v.ex, 0), fi: L.reduce((q, v) => q + v.fi, 0), tr: C.sessions().filter(x => x.k === 'gk' && x.d >= from).length };
   };
-  // everything a parent may want to know about one period; w = number of weeks, 0 = from the beginning
+  // trainings and progress in the last w days, 0 = from the beginning
   C.stats = w => {
     const L = C.sessions(), t = today(), first = [S.set.start, L[0] && L[0].d].filter(Boolean).sort()[0]; if (!L.length) return null;
-    const from = w ? [addD(mon(t), -7 * (w - 1)), first].sort()[1] : first, len = diff(from, t) + 1, wks = Math.max(1, len / 7), calc = (a, b) => {
+    const from = w ? [addD(t, 1 - w), first].sort()[1] : first, len = diff(from, t) + 1, wks = Math.max(1, len / 7), calc = (a, b) => {
       const l = L.filter(s => s.d >= a && s.d <= b), gk = l.filter(s => s.k === 'gk'), gd = new Set(gk.filter(s => s.m >= 5).map(s => s.d)), sum = x => Math.round(x.reduce((q, s) => q + s.m, 0)), rate = gk.filter(s => s.rpe); let plan = 0, on = 0;
       for (let d = a; d <= b; d = addD(d, 1)) if (C.day(d).k === 'gk' && (d < t || gd.has(d))) plan++; gd.forEach(() => on++);
       return { l, gk, n: gk.length, days: on, plan, min: sum(l), own: sum(gk), club: sum(l.filter(s => s.k === 'club')), free: sum(l.filter(s => s.k === 'free')), move: new Set(l.map(s => s.d)).size, pain: l.filter(s => s.pain).length, rpe: rate.length ? rate.reduce((q, s) => q + s.rpe, 0) / rate.length : 0, sh: gk.filter(C.isShield).length };
     };
-    const now = calc(from, t), pb = addD(from, -1), pa = addD(from, -len), before = w && pa >= first ? calc(pa, pb) : null, th = {}, ex = {}, wd = Array(7).fill(0), hr = {};
+    const now = calc(from, t), pb = addD(from, -1), pa = addD(from, -len), before = w && len === w && pa >= first ? calc(pa, pb) : null, th = {}, ex = {}, wd = Array(7).fill(0), hr = {};
     now.gk.forEach(s => { s.ex.forEach(i => { ex[i] = (ex[i] || 0) + 1; G.ex(i).th.forEach(k => { if (G.TH[k]) th[k] = (th[k] || 0) + 1; }); }); wd[dow(s.d)]++; if (s.at && C.iso(new Date(s.at)) === s.d) { const h = new Date(s.at).getHours(); hr[h] = (hr[h] || 0) + 1; } });
     const day = {}; L.forEach(s => { const o = day[s.d] = day[s.d] || { m: 0, k: {} }; o.m += Math.round(s.m); o.k[s.k] = 1; });
     return Object.assign(now, { from, len, wks, before, th, ex, wd, hr, day, first, exN: now.gk.reduce((q, s) => q + s.ex.length, 0) });
