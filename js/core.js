@@ -11,17 +11,19 @@
   const today = C.today = () => iso(new Date());
 
   // ---- Stored state
-  const DEF = { name: '', age: 10, num: 1, lvl: 2, mins: 30, test: 5, wall: true, mat: true, smart: true, sound: true, more: {}, sh: true, shield: 1, grow: false, warn: {}, cycle: 1, start: null, clubMin: 75, set: false, days: { d0: { k: 'rest', t: '17:00' }, d1: { k: 'gk', t: '17:00' }, d2: { k: 'rest', t: '17:00' }, d3: { k: 'gk', t: '17:00' }, d4: { k: 'rest', t: '17:00' }, d5: { k: 'gk', t: '10:00' }, d6: { k: 'rest', t: '10:00' } } };
+  const DEF = { name: '', age: 10, num: 1, lvl: 2, mins: 30, test: 5, wall: true, mat: true, smart: true, sound: true, more: {}, sh: true, shield: 1, grow: false, warn: {}, cycle: 1, start: null, vid: {}, clubMin: 75, set: false, days: { d0: { k: 'rest', t: '17:00' }, d1: { k: 'gk', t: '17:00' }, d2: { k: 'rest', t: '17:00' }, d3: { k: 'gk', t: '17:00' }, d4: { k: 'rest', t: '17:00' }, d5: { k: 'gk', t: '10:00' }, d6: { k: 'rest', t: '10:00' } } };
   const AV = { skin: '#e8b48a', hairc: '#6b4426', hair: 'short', face: 'smile', shirt: 'orange', glove: 'white', hat: 'none', ball: 'classic', pet: 'none', own: {} };
   const S = C.S = { set: DEF, av: AV, ses: {}, tst: {}, ball: {}, mode: 'local' };
   const isD = s => typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s), num = (v, a, b, d) => { v = Number(v); return Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d; };
   // Warning signs a parent can tick: 2 = stop and rest, 1 = light training only
   C.WARN = { night: 2, limp: 2, swell: 2, after: 1, avoid: 1, slow: 1, mood: 1 };
+  C.url = u => typeof u === 'string' && u.length < 400 && /^https:\/\/[^\s"'<>]+\.[^\s"'<>]+$/i.test(u.trim()) ? u.trim() : '';
   const KIND = ['gk', 'club', 'free'];
   const clean = {
     set(o) {
       const r = Object.assign({}, DEF, o); r.name = String(r.name || '').slice(0, 24); r.age = num(r.age, 7, 15, 10); r.num = num(r.num, 1, 99, 1); r.lvl = num(r.lvl, 1, 3, 2); r.mins = num(r.mins, 15, 75, 30); r.shield = Math.round(num(r.shield, 1, 5, 1)); r.sh = !!r.sh; r.grow = !!r.grow; r.warn = Object.fromEntries(Object.keys(C.WARN).map(k => [k, !!(o.warn || {})[k]])); r.test = num(r.test, 0, 6, 5); r.cycle = num(r.cycle, 1, 99, 1); r.clubMin = num(r.clubMin, 30, 180, 75); if (!isD(r.start)) r.start = null; r.days = {};
       for (let i = 0; i < 7; i++) { const d = Object.assign({}, DEF.days['d' + i], (o.days || {})['d' + i]); r.days['d' + i] = { k: ['gk', 'club', 'rest'].includes(d.k) ? d.k : 'rest', t: /^\d\d:\d\d$/.test(d.t) ? d.t : '17:00' }; }
+      r.vid = Object.fromEntries(Object.entries(o.vid || {}).filter(([k, u]) => G.ex(k) && C.url(u)));
       r.more = Object.fromEntries(Object.keys(G.SK).map(k => [k, !!(o.more || {})[k]])); return r;
     },
     av(o) {
@@ -104,6 +106,19 @@
   };
   // consecutive calendar weeks with training: rest days never break it
   C.streak = () => { const w = new Set(C.sessions().filter(s => s.k === 'gk').map(s => mon(s.d))); let m = mon(today()), n = 0; if (!w.has(m)) m = addD(m, -7); while (w.has(m)) { n++; m = addD(m, -7); } return n; };
+  // everything a parent may want to know about one period; w = number of weeks, 0 = from the beginning
+  C.stats = w => {
+    const L = C.sessions(), t = today(), first = [S.set.start, L[0] && L[0].d].filter(Boolean).sort()[0]; if (!L.length) return null;
+    const from = w ? [addD(mon(t), -7 * (w - 1)), first].sort()[1] : first, len = diff(from, t) + 1, wks = Math.max(1, len / 7), calc = (a, b) => {
+      const l = L.filter(s => s.d >= a && s.d <= b), gk = l.filter(s => s.k === 'gk'), gd = new Set(gk.filter(s => s.m >= 5).map(s => s.d)), sum = x => Math.round(x.reduce((q, s) => q + s.m, 0)), rate = gk.filter(s => s.rpe); let plan = 0, on = 0;
+      for (let d = a; d <= b; d = addD(d, 1)) if (C.day(d).k === 'gk' && (d < t || gd.has(d))) plan++; gd.forEach(() => on++);
+      return { l, gk, n: gk.length, days: on, plan, min: sum(l), own: sum(gk), club: sum(l.filter(s => s.k === 'club')), free: sum(l.filter(s => s.k === 'free')), move: new Set(l.map(s => s.d)).size, pain: l.filter(s => s.pain).length, rpe: rate.length ? rate.reduce((q, s) => q + s.rpe, 0) / rate.length : 0, sh: gk.filter(C.isShield).length };
+    };
+    const now = calc(from, t), pb = addD(from, -1), pa = addD(from, -len), before = w && pa >= first ? calc(pa, pb) : null, th = {}, ex = {}, wd = Array(7).fill(0), hr = {};
+    now.gk.forEach(s => { s.ex.forEach(i => { ex[i] = (ex[i] || 0) + 1; G.ex(i).th.forEach(k => { if (G.TH[k]) th[k] = (th[k] || 0) + 1; }); }); wd[dow(s.d)]++; if (s.at && C.iso(new Date(s.at)) === s.d) { const h = new Date(s.at).getHours(); hr[h] = (hr[h] || 0) + 1; } });
+    const day = {}; L.forEach(s => { const o = day[s.d] = day[s.d] || { m: 0, k: {} }; o.m += Math.round(s.m); o.k[s.k] = 1; });
+    return Object.assign(now, { from, len, wks, before, th, ex, wd, hr, day, first, exN: now.gk.reduce((q, s) => q + s.ex.length, 0) });
+  };
   // the test that has improved least since the start gets extra work
   C.weak = () => { const r = C.rounds(); if (r.length < 2) return null; let worst = null, wv = 1e9; G.TESTS.forEach(t => { if (!G.SK[t.th]) return; const v = r.filter(x => x.r[t.id] != null).map(x => x.r[t.id]); if (v.length < 2 || !v[0]) return; const g = (t.low ? -1 : 1) * (v[v.length - 1] - v[0]) / v[0]; if (g < wv) { wv = g; worst = t; } }); return worst; };
 

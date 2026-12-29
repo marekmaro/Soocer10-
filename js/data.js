@@ -398,6 +398,23 @@
 
   // ---- Tests (same ones before the cycle and every week). kd: time (count yourself), hits (tap each throw), tries (best of three), legs (stopwatch per leg), pad (on screen)
   const fr = id => X.find(e => e.id === id);
+  // Real films on YouTube, picked by title and description. k = what they show, l = language
+  const FILMS = [
+    { id: 'kTKb5DuX7q4', l: 'pl', k: ['stance', 'high'], t: 'Piłkarski Elementarz #3: Technika chwytu' },
+    { id: 'bKTLyAT47Tk', l: 'pl', k: ['stance'], t: 'Extra Time: nauka prawidłowej postawy bramkarskiej z Andrzejem Dawidziukiem' },
+    { id: 'dEjisusxePk', l: 'pl', k: ['dive', 'low', 'coord'], t: 'Trening bramkarski dzieci U-10 w Osowcu (koordynacja, chwyt, technika padu)' },
+    { id: 'z6GXSqTCaZg', l: 'pl', k: ['dive', 'low', 'feet'], t: 'Grupowy trening bramkarski U-11, 12, 13' },
+    { id: '1U3Bmx3MUhw', l: 'pl', k: ['react'], t: 'TURBO FA: ćwiczenia poprawiające refleks i chwyt dla najmłodszych' },
+    { id: '6hNKR7vJ7DE', l: 'pl', k: ['feet', 'coord', 'react'], t: 'Trening bramkarski z rebounderem i drabinką koordynacyjną, klasa 6' },
+    { id: 'edCBLzbXVAc', l: 'pl', k: ['legs', 'core', 'arms', 'balance', 'speed'], t: 'Trening ogólnorozwojowy dla dzieci 9-10 lat' },
+    { id: 'VMd6qF62zEY', l: 'pl', k: ['core', 'coord'], t: 'Ćwiczenia ogólnorozwojowe z piłką dla dzieci' },
+    { id: 'ydpr_f2Rsyg', l: 'nl', k: ['stance', 'high'], t: 'Drie vangtechnieken die je als keeper niet mag missen!' },
+    { id: 'LOuM82DTFhs', l: 'nl', k: ['dive', 'low'], t: 'Keeperstraining Dirk Demol, KVK Ninove U8/U9 (laag vallen naar de bal)' },
+    { id: 'kKHvIZDI6hQ', l: 'nl', k: ['feet', 'angle', 'dive', 'coord'], t: 'ADO Den Haag U-11 keeperstraining, Arben Kasolli' },
+    { id: '8s_n5Enev84', l: 'nl', k: ['one', 'dive'], t: 'Professionele keeperstraining voor kinderen (instappen en insnijden)' },
+    { id: '8JWoafaXtN0', l: 'en', k: ['dive'], t: 'Goalkeeper Diving Progression, Youth Keepers' },
+    { id: 'lshxX3S9ShU', l: 'en', k: ['feet', 'angle'], t: '7 Goalkeeper Footwork Drills You Can Practice at Home' }
+  ];
   const TESTS = [
     { id: 'catch', kd: 'time', th: 'stance', secs: 30, max: 60, ex: 'toss', nm: ['Chwyty w 30 sekund', 'Vangen in 30 seconden'], u: ['chwytów', 'keer gevangen'], chk: ['pewny chwyt', 'goed vangen'],
       how: ['Stań prosto z piłką w obu rękach.|Podrzuć ją wyżej niż głowa i złap oburącz.|Powtarzaj, aż usłyszysz sygnał końca.', 'Sta rechtop met de bal in twee handen.|Gooi de bal hoger dan je hoofd en vang hem met twee handen.|Ga door tot je de eindtoon hoort.'],
@@ -450,5 +467,5 @@
     hairc: ['#2a1c14', '#6b4426', '#d9a441', '#b8481f', '#8f9aa5', '#2f6fe0'],
     hair: ['short', 'long', 'spiky', 'none'], face: ['smile', 'focus', 'wow']
   };
-  window.GK = { P, X, SK, TH, TYPES, MATCH, PLAN, WORLDS, TESTS, WARM, SHOP, FREE, ex: fr };
+  window.GK = { P, X, SK, TH, FILMS, TYPES, MATCH, PLAN, WORLDS, TESTS, WARM, SHOP, FREE, ex: fr };
 })();
