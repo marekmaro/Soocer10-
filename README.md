@@ -1,7 +1,7 @@
 # Klockowy bramkarz
 
 Aplikacja do treningu bramkarskiego i ogólnorozwojowego dla dziecka w wieku ok. 10–12 lat.
-Działa po polsku i po holendersku.
+Działa po holendersku i po polsku. Domyślnie aplikacja jest po holendersku, a strony ze statystykami po polsku.
 
 ## Co potrafi
 
@@ -12,6 +12,7 @@ Działa po polsku i po holendersku.
 - monety, poziomy i odznaki,
 - linki do prawdziwych filmów na YouTube przy ćwiczeniach i miejsce na własny link,
 - statystyki dla rodzica: treningi i plan, czas ruchu, dni z ostatnich 12 tygodni, tematy, porównanie testów, podsumowanie do skopiowania,
+- osobna strona `#usage`: ile razy i jak długo aplikacja jest używana, na jakich ekranach, urządzeniach i o jakiej porze. Licznik obejmuje tylko własne konto lub urządzenie, można go wyłączyć i wyczyścić,
 - część dla rodzica: objawy przeciążenia, zasady meczu PZPN i KNVB, przypomnienia w kalendarzu, źródła.
 
 ## Uruchomienie

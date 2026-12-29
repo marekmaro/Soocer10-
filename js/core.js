@@ -11,9 +11,9 @@
   const today = C.today = () => iso(new Date());
 
   // ---- Stored state
-  const DEF = { name: '', age: 10, num: 1, lvl: 2, mins: 30, test: 5, wall: true, mat: true, smart: true, sound: true, more: {}, sh: true, shield: 1, grow: false, warn: {}, cycle: 1, start: null, vid: {}, clubMin: 75, set: false, days: { d0: { k: 'rest', t: '17:00' }, d1: { k: 'gk', t: '17:00' }, d2: { k: 'rest', t: '17:00' }, d3: { k: 'gk', t: '17:00' }, d4: { k: 'rest', t: '17:00' }, d5: { k: 'gk', t: '10:00' }, d6: { k: 'rest', t: '10:00' } } };
+  const DEF = { name: '', age: 10, num: 1, lvl: 2, mins: 30, test: 5, wall: true, mat: true, smart: true, sound: true, more: {}, sh: true, shield: 1, grow: false, warn: {}, cycle: 1, start: null, vid: {}, count: true, clubMin: 75, set: false, days: { d0: { k: 'rest', t: '17:00' }, d1: { k: 'gk', t: '17:00' }, d2: { k: 'rest', t: '17:00' }, d3: { k: 'gk', t: '17:00' }, d4: { k: 'rest', t: '17:00' }, d5: { k: 'gk', t: '10:00' }, d6: { k: 'rest', t: '10:00' } } };
   const AV = { skin: '#e8b48a', hairc: '#6b4426', hair: 'short', face: 'smile', shirt: 'orange', glove: 'white', hat: 'none', ball: 'classic', pet: 'none', own: {} };
-  const S = C.S = { set: DEF, av: AV, ses: {}, tst: {}, ball: {}, mode: 'local' };
+  const S = C.S = { set: DEF, av: AV, ses: {}, tst: {}, ball: {}, use: {}, mode: 'local' };
   const isD = s => typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s), num = (v, a, b, d) => { v = Number(v); return Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d; };
   // Warning signs a parent can tick: 2 = stop and rest, 1 = light training only
   C.WARN = { night: 2, limp: 2, swell: 2, after: 1, avoid: 1, slow: 1, mood: 1 };
@@ -21,7 +21,7 @@
   const KIND = ['gk', 'club', 'free'];
   const clean = {
     set(o) {
-      const r = Object.assign({}, DEF, o); r.name = String(r.name || '').slice(0, 24); r.age = num(r.age, 7, 15, 10); r.num = num(r.num, 1, 99, 1); r.lvl = num(r.lvl, 1, 3, 2); r.mins = num(r.mins, 15, 75, 30); r.shield = Math.round(num(r.shield, 1, 5, 1)); r.sh = !!r.sh; r.grow = !!r.grow; r.warn = Object.fromEntries(Object.keys(C.WARN).map(k => [k, !!(o.warn || {})[k]])); r.test = num(r.test, 0, 6, 5); r.cycle = num(r.cycle, 1, 99, 1); r.clubMin = num(r.clubMin, 30, 180, 75); if (!isD(r.start)) r.start = null; r.days = {};
+      const r = Object.assign({}, DEF, o); r.name = String(r.name || '').slice(0, 24); r.age = num(r.age, 7, 15, 10); r.num = num(r.num, 1, 99, 1); r.lvl = num(r.lvl, 1, 3, 2); r.mins = num(r.mins, 15, 75, 30); r.shield = Math.round(num(r.shield, 1, 5, 1)); r.sh = !!r.sh; r.grow = !!r.grow; r.count = r.count !== false; r.warn = Object.fromEntries(Object.keys(C.WARN).map(k => [k, !!(o.warn || {})[k]])); r.test = num(r.test, 0, 6, 5); r.cycle = num(r.cycle, 1, 99, 1); r.clubMin = num(r.clubMin, 30, 180, 75); if (!isD(r.start)) r.start = null; r.days = {};
       for (let i = 0; i < 7; i++) { const d = Object.assign({}, DEF.days['d' + i], (o.days || {})['d' + i]); r.days['d' + i] = { k: ['gk', 'club', 'rest'].includes(d.k) ? d.k : 'rest', t: /^\d\d:\d\d$/.test(d.t) ? d.t : '17:00' }; }
       r.vid = Object.fromEntries(Object.entries(o.vid || {}).filter(([k, u]) => G.ex(k) && C.url(u)));
       r.more = Object.fromEntries(Object.keys(G.SK).map(k => [k, !!(o.more || {})[k]])); return r;
@@ -32,27 +32,30 @@
     },
     ses(o) { return isD(o.d) ? { d: o.d, k: KIND.includes(o.k) ? o.k : 'gk', m: num(o.m, 0, 300, 0), at: num(o.at, 0, 9e15, 0), rpe: num(o.rpe, 0, 5, 0), pain: !!o.pain, th: G.SK[o.th] ? o.th : '', ty: G.TYPES.some(t => t.id === o.ty) ? o.ty : '', good: G.TH[o.good] ? o.good : '', work: G.TH[o.work] ? o.work : '', ex: (Array.isArray(o.ex) ? o.ex : []).filter(i => G.ex(i)) } : null; },
     tst(o) { if (!isD(o.d)) return null; const r = {}; G.TESTS.forEach(t => { const v = (o.r || {})[t.id]; if (v != null && Number.isFinite(Number(v))) r[t.id] = num(v, 0, t.max, 0); }); return { d: o.d, w: num(o.w, 0, 12, 0), c: num(o.c, 1, 99, 1), r }; },
+    // one visit to the app: day, start, end, active seconds, seconds per screen, cards and films opened, device
+    use(o) { if (!isD(o.d) || !(Number(o.at) > 0)) return null; const t = {}; Object.keys(o.t || {}).slice(0, 20).forEach(k => { if (/^[a-z]{2,8}$/.test(k)) t[k] = Math.round(num(o.t[k], 0, 86400, 0)); }); return { d: o.d, at: num(o.at, 0, 9e15, 0), end: num(o.end, 0, 9e15, 0), s: Math.round(num(o.s, 0, 86400, 0)), t, ex: num(o.ex, 0, 9999, 0), fi: num(o.fi, 0, 9999, 0), dv: ['p', 't', 'c'].includes(o.dv) ? o.dv : 'p' }; },
     ball(o) { return isD(o.d) ? { d: o.d, v: o.v == null ? null : num(o.v, 0, 200, null), n: o.n == null ? null : num(o.n, 0, 99999, null), at: num(o.at, 0, 9e15, 0) } : null; }
   };
   // Server copy, local copy and a queue of changes that still have to be sent
-  const LS = 'gkblocks1'; let raw = { set: null, av: null, ses: {}, tst: {}, ball: {} }, out = {}, db = null, ready = {}, busy = false, subs = [], was = 0;
+  const LS = 'gkblocks1'; let raw = { set: null, av: null, ses: {}, tst: {}, ball: {}, use: {} }, out = {}, db = null, ready = {}, busy = false, subs = [], was = 0;
   C.on = f => subs.push(f);
   const merge = (a, b) => { const r = Object.assign({}, a); for (const k in b) r[k] = b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) ? merge(r[k] || {}, b[k]) : b[k]; return r; };
   function build() {
     const v = JSON.parse(JSON.stringify(raw));
     for (const p in out) { const [a, id] = p.split('/'); if (a === 'app') v[id] = merge(v[id] || {}, out[p]); else if (out[p] === null) delete v[a][id]; else v[a][id] = out[p]; }
     S.set = clean.set(v.set || {}); S.av = clean.av(v.av || {}); S.fresh = !v.set || !v.set.set;
-    ['ses', 'tst', 'ball'].forEach(c => { S[c] = {}; for (const id in v[c]) { const d = clean[c](v[c][id] || {}); if (d) S[c][id] = d; } });
+    ['ses', 'tst', 'ball', 'use'].forEach(c => { S[c] = {}; for (const id in v[c]) { const d = clean[c](v[c][id] || {}); if (d) S[c][id] = d; } });
   }
   const keep = () => { try { localStorage.setItem(LS, JSON.stringify({ raw, out, was })); } catch (e) { } };
   try { const j = JSON.parse(localStorage.getItem(LS)); if (j && j.raw) { raw = Object.assign(raw, j.raw); out = j.out || {}; was = j.was || 0; } } catch (e) { }
   build();
-  function settle(p, v) { const [a, id] = p.split('/'); if (a === 'app') raw[id] = merge(raw[id] || {}, v); else if (v === null) delete raw[a][id]; else raw[a][id] = v; }
+  function settle(p, v) { const [a, id] = p.split('/'); if (a === 'app') raw[id] = merge(raw[id] || {}, v); else if (v === null) delete raw[a][id]; else (raw[a] = raw[a] || {})[id] = v; }
   // app/set and app/av take only the changed fields; other paths take a whole document, or null to delete it
-  C.write = (p, v) => { out[p] = p.startsWith('app/') && out[p] ? merge(out[p], v) : v; build(); keep(); subs.forEach(f => f()); flush(); };
-  const COL = ['ses', 'tst', 'ball'];
+  C.write = (p, v, why) => { out[p] = p.startsWith('app/') && out[p] ? merge(out[p], v) : v; build(); keep(); subs.forEach(f => f(why)); flush(); };
+  const COL = ['ses', 'tst', 'ball', 'use'], DATA = ['ses', 'tst', 'ball'];
+  // a visit counter that is saved in the background tells listeners 'use', so the screen is not drawn again for it
   async function flush() {
-    if (!db || busy || S.mode === 'device') return; busy = true;
+    if (!db || busy || S.mode === 'device') return; busy = true; const m0 = S.mode, say = Object.keys(out).every(p => p.startsWith('use/')) ? 'use' : undefined;
     try {
       for (const p of Object.keys(out)) {
         const [a, id] = p.split('/'); if (!ready[a === 'app' ? id : a]) continue; const v = out[p], ref = db.doc(p);
@@ -61,19 +64,19 @@
       }
       S.mode = 'cloud';
     } catch (e) { if (e && ['invalid_argument', 'revoked', 'not_granted', 'capability_disabled'].includes(e.code)) S.mode = 'device'; else setTimeout(flush, 5000 + Math.random() * 3000); }
-    busy = false; subs.forEach(f => f()); if (S.mode === 'cloud' && Object.keys(out).some(p => ready[p.startsWith('app/') ? p.slice(4) : p.split('/')[0]])) setTimeout(flush, 50);
+    busy = false; subs.forEach(f => f(S.mode === m0 ? say : undefined)); if (S.mode === 'cloud' && Object.keys(out).some(p => ready[p.startsWith('app/') ? p.slice(4) : p.split('/')[0]])) setTimeout(flush, 50);
   }
   C.connect = async () => {
     try { db = window.claude && claude.use ? await claude.use('db') : null; } catch (e) { db = null; }
     if (!db) return; const bad = () => { S.mode = 'device'; subs.forEach(f => f()); };
-    const got = (k, snap, val) => { if (snap.metadata.fromCache) return; const had = raw[k] && Object.keys(raw[k]).length; if (val == null || (COL.includes(k) && !Object.keys(val).length)) { if (had && !ready[k] && !was) { /* data made on this device before it was connected: send it */ if (COL.includes(k)) for (const id in raw[k]) { if (!((k + '/' + id) in out)) out[k + '/' + id] = raw[k][id]; } else out['app/' + k] = merge(raw[k], out['app/' + k] || {}); } raw[k] = COL.includes(k) ? {} : null; } else raw[k] = val; ready[k] = 1; if (Object.keys(ready).length === 5) was = 1; build(); keep(); subs.forEach(f => f()); flush(); };
+    const got = (k, snap, val) => { if (snap.metadata.fromCache) return; const had = raw[k] && Object.keys(raw[k]).length; if (val == null || (COL.includes(k) && !Object.keys(val).length)) { if (had && !ready[k] && !was) { /* data made on this device before it was connected: send it */ if (COL.includes(k)) for (const id in raw[k]) { if (!((k + '/' + id) in out)) out[k + '/' + id] = raw[k][id]; } else out['app/' + k] = merge(raw[k], out['app/' + k] || {}); } raw[k] = COL.includes(k) ? {} : null; } else raw[k] = val; ready[k] = 1; if (Object.keys(ready).length === 6) was = 1; build(); keep(); subs.forEach(f => f(k === 'use' ? 'use' : undefined)); flush(); };
     ['set', 'av'].forEach(k => db.doc('app/' + k).onSnapshot(s => { if (!s.metadata.hasPendingWrites) got(k, s, s.exists ? JSON.parse(JSON.stringify(s.data())) : null); }, bad));
     COL.forEach(k => db.collection(k).onSnapshot(s => { if (!s.metadata.hasPendingWrites) got(k, s, Object.fromEntries(s.docs.map(d => [d.id, JSON.parse(JSON.stringify(d.data()))]))); }, bad));
   };
   C.id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   C.dump = () => ({ set: S.set, av: S.av, ses: S.ses, tst: S.tst, ball: S.ball });
   C.load = j => { if (!j || typeof j !== 'object' || !j.set) throw 0; C.write('app/set', clean.set(j.set)); C.write('app/av', clean.av(j.av || {})); COL.forEach(k => { for (const id in j[k] || {}) { const d = clean[k](j[k][id] || {}); if (d && /^[\w-]{1,60}$/.test(id)) C.write(k + '/' + id, d); } }); };
-  C.wipe = () => { COL.forEach(k => Object.keys(S[k]).forEach(id => C.write(k + '/' + id, null))); C.write('app/set', { cycle: 1, start: null, shield: 1 }); };
+  C.wipe = () => { DATA.forEach(k => Object.keys(S[k]).forEach(id => C.write(k + '/' + id, null))); C.write('app/set', { cycle: 1, start: null, shield: 1 }); };
 
   // ---- Where we are in the plan
   C.week = (d) => { const s = S.set.start; if (!s) return 0; return Math.max(1, Math.floor(diff(s, d || today()) / 7) + 1); };
@@ -106,6 +109,14 @@
   };
   // consecutive calendar weeks with training: rest days never break it
   C.streak = () => { const w = new Set(C.sessions().filter(s => s.k === 'gk').map(s => mon(s.d))); let m = mon(today()), n = 0; if (!w.has(m)) m = addD(m, -7); while (w.has(m)) { n++; m = addD(m, -7); } return n; };
+  // how the app itself is used in the last n days, 0 = from the beginning
+  C.usage = n => {
+    const all = Object.entries(S.use).map(([id, v]) => Object.assign({ id }, v)).filter(v => v.s > 0).sort((a, b) => b.at - a.at); if (!all.length) return null;
+    const t = today(), first = all.reduce((q, v) => v.d < q ? v.d : q, t), a0 = n ? addD(t, 1 - n) : first, from = a0 > first ? a0 : first, len = diff(from, t) + 1, L = all.filter(v => v.d >= from), sum = l => l.reduce((q, v) => q + v.s, 0);
+    const pa = addD(from, -len), before = n && len === n && pa >= first ? sum(all.filter(v => v.d >= pa && v.d < from)) : null, day = {}, scr = {}, dv = {}, hr = [0, 0, 0, 0];
+    all.forEach(v => { const o = day[v.d] = day[v.d] || { s: 0, n: 0 }; o.s += v.s; o.n++; }); L.forEach(v => { for (const k in v.t) scr[k] = (scr[k] || 0) + v.t[k]; dv[v.dv] = (dv[v.dv] || 0) + v.s; const h = new Date(v.at).getHours(); hr[h < 6 || h >= 21 ? 3 : h < 12 ? 0 : h < 17 ? 1 : 2] += v.s; });
+    return { L, all, first, from, len, s: sum(L), n: L.length, days: new Set(L.map(v => v.d)).size, max: L.reduce((q, v) => v.s > q.s ? v : q, L[0] || { s: 0 }), last: all[0], before, day, scr, dv, hr, ex: L.reduce((q, v) => q + v.ex, 0), fi: L.reduce((q, v) => q + v.fi, 0), tr: C.sessions().filter(x => x.k === 'gk' && x.d >= from).length };
+  };
   // everything a parent may want to know about one period; w = number of weeks, 0 = from the beginning
   C.stats = w => {
     const L = C.sessions(), t = today(), first = [S.set.start, L[0] && L[0].d].filter(Boolean).sort()[0]; if (!L.length) return null;
