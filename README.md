@@ -26,16 +26,19 @@ Potem otwórz `http://localhost:8000`. Postępy zapisują się wtedy tylko w tej
 
 ## Strona rodzica
 
-Aplikacja i strona rodzica mogą działać z GitHub Pages (Settings, Pages, „Deploy from a branch”, katalog `/ (root)`).
-Dziecko nie potrzebuje żadnego konta:
+Pliki aplikacji leżą na GitHub Pages, a dane dziecka w bazie Firebase Realtime Database rodzica. Nikt się nie loguje:
 
-1. Rodzic otwiera `statystyki.html` i przechodzi trzy kroki: prywatne repozytorium `bramkarz-dane`, klucz tylko do niego, wklejenie klucza.
-2. Strona pokazuje kod QR. Telefon dziecka po zeskanowaniu zapisuje postępy do pliku `postepy.json` w tym prywatnym repozytorium.
-3. Strona rodzica czyta ten plik.
+- link dla telefonu dziecka: `…/#d=<adres bazy>/<kod>`,
+- link rodzica: `…/statystyki.html#d=<adres bazy>/<kod>`, z kodem QR dla telefonu.
 
+Kod to długi losowy ciąg. Zasady bazy otwierają tylko miejsce z tym kodem:
+
+```json
+{ "rules": { "bramkarz": { "<kod>": { ".read": true, ".write": "newData.exists()" } } } }
+```
+
+Kto ma link, widzi i może zmieniać dane, więc nigdy nie zapisuj go w tym repozytorium.
 Postępy ze starego adresu przenosi kopia zapasowa: „Dla rodzica”, „Dane”, „Skopiuj kopię zapasową”, a pod nowym adresem „Wczytaj kopię zapasową”.
-
-Klucz jest tylko w przeglądarce rodzica i na telefonie dziecka. Nigdy nie zapisuj go w tym repozytorium.
 
 ## Pliki
 
@@ -43,8 +46,8 @@ Klucz jest tylko w przeglądarce rodzica i na telefonie dziecka. Nigdy nie zapis
 |---|---|
 | `js/data.js` | ćwiczenia, testy, plan, rodzaje treningu, zasady meczu |
 | `js/core.js` | zapis danych, układanie treningu, reguły bezpieczeństwa, monety |
-| `js/sync.js` | wysyłanie postępów do prywatnego repozytorium rodzica |
-| `js/parent.js` | konfiguracja strony rodzica i kod QR |
+| `js/sync.js` | wysyłanie postępów do bazy Firebase rodzica |
+| `js/parent.js` | strona rodzica: kod QR i czas ostatnich danych |
 | `js/stage.js` | scena 3D i animacje, klockowa postać na ekranie startowym |
 | `js/real.js` | realistyczny bramkarz: skóra, strój, ruch |
 | `js/body.js` | siatka postaci zbudowana z modelu MakeHuman (licencja CC0 1.0) |

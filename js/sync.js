@@ -1,71 +1,44 @@
-/* Sends the progress from this device to one file in a private GitHub repository of the parent.
-   The child's phone needs no account: it gets a key from the parent's page (statystyki.html) as a QR code.
-   Without a key this file does nothing. The key is kept only in this browser. */
+/* Sends the progress from this device to the parent's own Firebase Realtime Database.
+   Nobody signs in: the private link holds the address of the database and a long random code (#d=address/code).
+   The rules of the database open only the place with that code. Without such a link this file does nothing. */
 (function () {
-  const VIEW = window.GKVIEW === 'stats', KEY = VIEW ? 'gk-key-p' : 'gk-key', FILE = 'postepy.json', API = 'https://api.github.com';
-  const Y = window.GKSync = { repo: 'bramkarz-dane', none: false, linked: false, at: 0 };
-  const okKey = t => /^github_pat_\w{20,250}$/.test(t), okOwner = o => /^[a-z\d-]{1,39}$/i.test(o);
-  let k = null; try { const j = JSON.parse(localStorage.getItem(KEY)); if (j && okKey(j.t) && okOwner(j.o)) k = j; } catch (e) { }
-  const save = v => { k = v; try { v ? localStorage.setItem(KEY, JSON.stringify(v)) : localStorage.removeItem(KEY); } catch (e) { } };
-  // The QR code opens the app with #k=owner.key: keep the key and take it out of the address at once
-  const m = VIEW ? null : /^#k=([^.]+)\.(\w+)$/.exec(location.hash);
-  if (m) { if (okOwner(m[1]) && okKey(m[2])) { Y.linked = true; save({ o: m[1], t: m[2] }); } history.replaceState(null, '', location.pathname + location.search); }
-  if (!VIEW) addEventListener('hashchange', () => { if (/^#k=/.test(location.hash)) location.reload(); });
-  Y.on = () => !!k; Y.link = () => k ? new URL('index.html', location.href.split('#')[0]).href + '#k=' + k.o + '.' + k.t : ''; Y.forget = () => save(null);
+  const VIEW = window.GKVIEW === 'stats', KEY = VIEW ? 'gk-db-p' : 'gk-db';
+  const Y = window.GKSync = { none: false, linked: false, at: 0 };
+  const okHost = h => /^[a-z\d-]{3,80}(\.[a-z\d-]{3,40})?\.(firebasedatabase\.app|firebaseio\.com)$/.test(h), okCode = c => /^[A-Za-z\d]{20,64}$/.test(c), base = h => 'https://' + h;
+  let k = null; try { const j = JSON.parse(localStorage.getItem(KEY)); if (j && okHost(j.h) && okCode(j.c)) k = j; ['gk-key', 'gk-key-p'].forEach(x => localStorage.removeItem(x)); } catch (e) { }
+  // The phone keeps the link and takes it out of the address; the parent's page leaves it there, so it can be bookmarked
+  const m = /^#d=([^/]+)\/(\w+)$/.exec(location.hash);
+  if (m) {
+    if (okHost(m[1]) && okCode(m[2]) && !(k && k.h === m[1] && k.c === m[2])) { Y.linked = true; k = { h: m[1], c: m[2] }; try { localStorage.setItem(KEY, JSON.stringify(k)); if (VIEW) localStorage.removeItem('gkparent1'); } catch (e) { } }
+    if (!VIEW) history.replaceState(null, '', location.pathname + location.search);
+  }
+  addEventListener('hashchange', () => { if (/^#d=/.test(location.hash)) location.reload(); });
+  Y.on = () => !!k; Y.link = () => k ? new URL('./', location.href.split('#')[0]).href + '#d=' + k.h + '/' + k.c : '';
 
-  const api = async (path, o, key) => {
-    const c = new AbortController(), t = setTimeout(() => c.abort(), 20000), h = { Authorization: 'Bearer ' + (key || k).t, Accept: 'application/vnd.github+json' }; if (o && o.body) h['Content-Type'] = 'application/json';
-    try { return await fetch(API + path, Object.assign({ cache: 'no-store', signal: c.signal, headers: h }, o)); } finally { clearTimeout(t); }
-  };
-  const enc = s => { const b = new TextEncoder().encode(s); let r = ''; for (let i = 0; i < b.length; i += 8192) r += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(r); };
-  const dec = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0)));
-  // 'revoked' stops sending until there is a new key; any other error is tried again later
-  const no = () => Object.assign(new Error('no access'), { code: 'revoked' });
-  const fail = r => r.status === 401 || r.status === 404 || (r.status === 403 && r.headers.get('x-ratelimit-remaining') !== '0' && !r.headers.get('retry-after')) ? no() : new Error('GitHub ' + r.status);
-  const home = () => `/repos/${k.o}/${Y.repo}`, empty = () => ({ app: {}, ses: {}, tst: {}, ball: {}, use: {} }), copy = o => JSON.parse(JSON.stringify(o));
-  let doc = empty(), sha = null, known = false, subs = [], line = Promise.resolve();
+  const api = async (q, o) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 20000); try { return await fetch(base(k.h) + '/bramkarz/' + k.c + '.json' + q, Object.assign({ cache: 'no-store', signal: c.signal }, o)); } finally { clearTimeout(t); } };
+  // 'revoked': the rules do not let us in; it is tried again every minute, and all changes wait on this device
+  const fail = r => r.status === 401 || r.status === 403 ? Object.assign(new Error('no access'), { code: 'revoked' }) : new Error('Firebase ' + r.status);
+  let doc = {}, text = '', first = true, subs = [], line = Promise.resolve(), tm = 0;
   const lock = f => { const p = line.then(f, f); line = p.catch(() => { }); return p; };
-
   async function pull() {
-    const r = await api(home() + '/contents/' + FILE);
-    if (r.status === 404) { const q = await api(home()); if (!q.ok) throw fail(q); const was = known && !sha; doc = empty(); sha = null; known = Y.none = true; return !was; }
-    if (!r.ok) throw fail(r);
-    const j = await r.json(); if (known && j.sha === sha) return false;
-    if (j.encoding !== 'base64') throw no(); // a file that cannot be read is never written over
-    let d; try { d = JSON.parse(dec(j.content)); } catch (e) { throw no(); }
-    doc = Object.assign(empty(), d); sha = j.sha; known = true; Y.none = false; Y.at = d.at || 0; return true;
+    const r = await api(''); if (!r.ok) throw fail(r); const t = await r.text(); if (t === text) return false;
+    const d = JSON.parse(t); text = t; Y.none = !d; doc = d || {}; Y.at = Number(doc.at) || 0; return true;
   }
-  const deep = (a, b) => { const r = Object.assign({}, a); for (const i in b) r[i] = b[i] && typeof b[i] === 'object' && !Array.isArray(b[i]) ? deep(r[i] || {}, b[i]) : b[i]; return r; };
+  // Every change goes to its own path in one step, so two phones never write over each other
+  const flat = (o, p, r) => { for (const i in o) { const v = o[i]; if (v && typeof v === 'object' && !Array.isArray(v)) flat(v, p + '/' + i, r); else if (v !== undefined) r[p + '/' + i] = v; } };
   async function push(ops) {
-    let news = false;
-    for (let i = 0; i < 4; i++) {
-      if (!known) news = await pull() || news;
-      const n = copy(doc); n.at = Date.now();
-      ops.forEach(([p, v]) => { const [a, id] = p.split('/'); if (a === 'app') n.app[id] = deep(n.app[id] || {}, v); else if (v === null) delete n[a][id]; else n[a][id] = v; });
-      const o = { method: 'PUT', body: JSON.stringify({ message: 'Dane z aplikacji', content: enc(JSON.stringify(n)), sha: sha || undefined }) }; if (document.hidden && o.body.length < 6e4) o.keepalive = true;
-      const r = await api(home() + '/contents/' + FILE, o);
-      if (r.ok) { sha = (await r.json()).content.sha; doc = n; Y.none = false; Y.at = n.at; if (news) setTimeout(tell, 0); return; }
-      if (r.status === 409 || r.status === 422) { known = false; continue; } // another device was first: take its data and add ours again
-      throw fail(r);
-    }
-    throw new Error('busy');
+    const b = { at: Date.now() }; ops.forEach(([p, v]) => { if (p.startsWith('app/')) flat(v, p, b); else b[p] = v; });
+    const o = { method: 'PATCH', body: JSON.stringify(b) }; if (document.hidden && o.body.length < 6e4) o.keepalive = true;
+    const r = await api('?print=silent', o); if (!r.ok) { const e = fail(r); if (e.code) again(); throw e; } Y.none = false; Y.at = b.at;
   }
-  const meta = { fromCache: false, hasPendingWrites: false };
-  const tell = () => subs.forEach(s => s.f(s.c ? { docs: Object.keys(doc[s.p]).map(id => ({ id, data: () => doc[s.p][id] })), metadata: meta } : { exists: !!doc.app[s.p], data: () => doc.app[s.p], metadata: meta }));
-  let first = true, tm = 0;
-  const look = () => { clearTimeout(tm); if (!k || document.hidden) return; lock(pull).then(n => { if (n || first) { first = false; tell(); } if (VIEW) tm = setTimeout(look, 60000); }).catch(e => { if (e && e.code === 'revoked') subs.forEach(s => s.bad()); else tm = setTimeout(look, 20000); }); };
+  const meta = { fromCache: false, hasPendingWrites: false }, app = i => (doc.app || {})[i];
+  const tell = () => subs.forEach(s => { const c = doc[s.p] || {}; s.f(s.c ? { docs: Object.keys(c).map(id => ({ id, data: () => c[id] })), metadata: meta } : { exists: !!app(s.p), data: () => app(s.p), metadata: meta }); });
+  const again = () => { first = true; clearTimeout(tm); tm = setTimeout(look, VIEW ? 15000 : 60000); };
+  function look() {
+    clearTimeout(tm); if (!k || document.hidden) return;
+    lock(pull).then(n => { if (n || first) { first = false; tell(); } if (VIEW) tm = setTimeout(look, 60000); }).catch(e => { again(); if (e && e.code === 'revoked') subs.forEach(s => s.bad()); });
+  }
   document.addEventListener('visibilitychange', look); addEventListener('online', look);
   const sub = (c, p) => (f, bad) => { subs.push({ c, p, f, bad }); if (subs.length === 1) setTimeout(look, 0); };
   Y.db = () => ({ batch: ops => lock(() => push(ops)), doc: p => ({ onSnapshot: sub(false, p.split('/')[1]) }), collection: p => ({ onSnapshot: sub(true, p) }) });
-
-  // Used by the parent's page: checks a new key and keeps it only when it opens the right private repository and nothing else private
-  Y.join = async t => {
-    if (!okKey(t)) return 'form'; const key = { o: '', t }; let r = await api('/user', null, key); if (r.status === 401) return 'dead'; if (!r.ok) throw fail(r);
-    key.o = (await r.json()).login; const base = `/repos/${key.o}/${Y.repo}`;
-    r = await api(base, null, key); if (r.status === 404 || r.status === 403) return 'repo'; if (!r.ok) throw fail(r); if (!(await r.json()).private) return 'public';
-    r = await api('/user/repos?visibility=private&per_page=100', null, key); if (r.ok && (await r.json()).some(x => x.private && x.name !== Y.repo)) return 'wide';
-    r = await api(base + '/contents/README.md', { method: 'PUT', body: JSON.stringify({ message: 'Start', content: enc('# Dane z aplikacji Klockowy bramkarz\n\nPlik `postepy.json` zapisuje aplikacja dziecka. Czyta go strona rodzica. Nie zmieniaj go.\n') }) }, key);
-    if (r.status === 409) return 'empty'; if (!r.ok && r.status !== 422) { if (r.status === 403 || r.status === 404) return 'write'; throw fail(r); }
-    save(key); return '';
-  };
 })();

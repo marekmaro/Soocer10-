@@ -53,7 +53,7 @@
   // app/set and app/av take only the changed fields; other paths take a whole document, or null to delete it
   C.write = (p, v, why) => { out[p] = p.startsWith('app/') && out[p] ? merge(out[p], v) : v; build(); keep(); subs.forEach(f => f(why)); flush(); };
   const COL = ['ses', 'tst', 'ball', 'use'], DATA = ['ses', 'tst', 'ball'];
-  // with a key from the parent (sync.js) all waiting changes go out together; the visit counter alone waits up to 5 minutes, or until the app is left
+  // with a private link from the parent (sync.js) all waiting changes go out together; the visit counter alone waits up to 5 minutes, or until the app is left
   let sent = 0, tm = 0; const quiet = () => Object.keys(out).every(p => p.startsWith('use/') && out[p] !== null);
   document.addEventListener('visibilitychange', () => { if (document.hidden && db && db.batch) setTimeout(flush, 0); });
   // a visit counter that is saved in the background tells listeners 'use', so the screen is not drawn again for it
