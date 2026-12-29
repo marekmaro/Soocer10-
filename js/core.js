@@ -37,7 +37,7 @@
     ball(o) { return isD(o.d) ? { d: o.d, v: o.v == null ? null : num(o.v, 0, 200, null), n: o.n == null ? null : num(o.n, 0, 99999, null), at: num(o.at, 0, 9e15, 0) } : null; }
   };
   // Server copy, local copy and a queue of changes that still have to be sent
-  const LS = 'gkblocks1'; let raw = { set: null, av: null, ses: {}, tst: {}, ball: {}, use: {} }, out = {}, db = null, ready = {}, busy = false, subs = [], was = 0;
+  const VIEW = window.GKVIEW === 'stats', LS = VIEW ? 'gkparent1' : 'gkblocks1'; let raw = { set: null, av: null, ses: {}, tst: {}, ball: {}, use: {} }, out = {}, db = null, ready = {}, busy = false, subs = [], was = 0;
   C.on = f => subs.push(f);
   const merge = (a, b) => { const r = Object.assign({}, a); for (const k in b) r[k] = b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) ? merge(r[k] || {}, b[k]) : b[k]; return r; };
   function build() {
@@ -53,23 +53,30 @@
   // app/set and app/av take only the changed fields; other paths take a whole document, or null to delete it
   C.write = (p, v, why) => { out[p] = p.startsWith('app/') && out[p] ? merge(out[p], v) : v; build(); keep(); subs.forEach(f => f(why)); flush(); };
   const COL = ['ses', 'tst', 'ball', 'use'], DATA = ['ses', 'tst', 'ball'];
+  // with a key from the parent (sync.js) all waiting changes go out together; the visit counter alone waits up to 5 minutes, or until the app is left
+  let sent = 0, tm = 0; const quiet = () => Object.keys(out).every(p => p.startsWith('use/') && out[p] !== null);
+  document.addEventListener('visibilitychange', () => { if (document.hidden && db && db.batch) setTimeout(flush, 0); });
   // a visit counter that is saved in the background tells listeners 'use', so the screen is not drawn again for it
   async function flush() {
-    if (!db || busy || S.mode === 'device') return; busy = true; const m0 = S.mode, say = Object.keys(out).every(p => p.startsWith('use/')) ? 'use' : undefined;
+    if (!db || busy || S.mode === 'device') return; if (db.batch && quiet() && !document.hidden && Date.now() - sent < 3e5) { clearTimeout(tm); tm = setTimeout(flush, 3e5 - (Date.now() - sent)); return; } busy = true; const m0 = S.mode, say = Object.keys(out).every(p => p.startsWith('use/')) ? 'use' : undefined;
     try {
-      for (const p of Object.keys(out)) {
+      if (db.batch) {
+        await 0; const l = Object.keys(out).filter(p => ready[p.startsWith('app/') ? p.slice(4) : p.split('/')[0]]).map(p => [p, out[p]]);
+        if (l.length) { await db.batch(l); sent = Date.now(); l.forEach(([p, v]) => { settle(p, v); if (out[p] === v) delete out[p]; }); build(); keep(); }
+      } else for (const p of Object.keys(out)) {
         const [a, id] = p.split('/'); if (!ready[a === 'app' ? id : a]) continue; const v = out[p], ref = db.doc(p);
         if (v === null) await ref.delete(); else if (a === 'app') { if (raw[id]) await ref.update(v); else await ref.set(v); } else await ref.set(v);
         settle(p, v); if (out[p] === v) delete out[p]; build(); keep();
       }
       S.mode = 'cloud';
-    } catch (e) { if (e && ['invalid_argument', 'revoked', 'not_granted', 'capability_disabled'].includes(e.code)) S.mode = 'device'; else setTimeout(flush, 5000 + Math.random() * 3000); }
+    } catch (e) { if (e && ['invalid_argument', 'revoked', 'not_granted', 'capability_disabled'].includes(e.code)) S.mode = 'device'; else setTimeout(flush, (db.batch ? 30000 : 5000) + Math.random() * 3000); }
     busy = false; subs.forEach(f => f(S.mode === m0 ? say : undefined)); if (S.mode === 'cloud' && Object.keys(out).some(p => ready[p.startsWith('app/') ? p.slice(4) : p.split('/')[0]])) setTimeout(flush, 50);
   }
   C.connect = async () => {
-    try { db = window.claude && claude.use ? await claude.use('db') : null; } catch (e) { db = null; }
+    const Y = window.GKSync && GKSync.on() ? GKSync : null; if (Y && Y.linked) { was = 0; keep(); }
+    try { db = Y ? Y.db() : window.claude && claude.use ? await claude.use('db') : null; } catch (e) { db = null; }
     if (!db) return; const bad = () => { S.mode = 'device'; subs.forEach(f => f()); };
-    const got = (k, snap, val) => { if (snap.metadata.fromCache) return; const had = raw[k] && Object.keys(raw[k]).length; if (val == null || (COL.includes(k) && !Object.keys(val).length)) { if (had && !ready[k] && !was) { /* data made on this device before it was connected: send it */ if (COL.includes(k)) for (const id in raw[k]) { if (!((k + '/' + id) in out)) out[k + '/' + id] = raw[k][id]; } else out['app/' + k] = merge(raw[k], out['app/' + k] || {}); } raw[k] = COL.includes(k) ? {} : null; } else raw[k] = val; ready[k] = 1; if (Object.keys(ready).length === 6) was = 1; build(); keep(); subs.forEach(f => f(k === 'use' ? 'use' : undefined)); flush(); };
+    const got = (k, snap, val) => { if (snap.metadata.fromCache) return; const had = raw[k] && Object.keys(raw[k]).length; if (Y) { if (Y.none) was = 0; if (S.mode === 'device') S.mode = 'local'; } const first = !ready[k] || (Y && Y.none); /* a missing file never empties this device */ if (Y && !VIEW && had && first && !was && val && COL.includes(k)) for (const id in raw[k]) if (!(id in val) && !((k + '/' + id) in out)) out[k + '/' + id] = raw[k][id]; if (val == null || (COL.includes(k) && !Object.keys(val).length)) { if (had && first && !was && !VIEW) { /* data made on this device before it was connected: send it */ if (COL.includes(k)) for (const id in raw[k]) { if (!((k + '/' + id) in out)) out[k + '/' + id] = raw[k][id]; } else out['app/' + k] = merge(raw[k], out['app/' + k] || {}); } raw[k] = COL.includes(k) ? {} : null; } else raw[k] = val; ready[k] = 1; if (Object.keys(ready).length === 6) was = 1; build(); keep(); subs.forEach(f => f(k === 'use' ? 'use' : undefined)); flush(); };
     ['set', 'av'].forEach(k => db.doc('app/' + k).onSnapshot(s => { if (!s.metadata.hasPendingWrites) got(k, s, s.exists ? JSON.parse(JSON.stringify(s.data())) : null); }, bad));
     COL.forEach(k => db.collection(k).onSnapshot(s => { if (!s.metadata.hasPendingWrites) got(k, s, Object.fromEntries(s.docs.map(d => [d.id, JSON.parse(JSON.stringify(d.data()))]))); }, bad));
   };

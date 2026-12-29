@@ -11,7 +11,7 @@ Działa po holendersku i po polsku. Domyślnie aplikacja jest po holendersku, a 
 - plan na 12 tygodni, test startowy i test co tydzień: lista rzeczy, rozgrzewka i wyjaśnienie przed każdą próbą,
 - monety, poziomy i odznaki,
 - linki do prawdziwych filmów na YouTube przy ćwiczeniach i miejsce na własny link,
-- widok rodzica `#usage`: używanie aplikacji, czas, postępy w testach i treningi. Ekrany aplikacji nie mają do niego linku, a dane widać tylko na własnym koncie lub urządzeniu,
+- osobna strona rodzica `statystyki.html`: używanie aplikacji, czas, postępy w testach i treningi z telefonu dziecka. Ekrany aplikacji nie mają do niej linku,
 - część dla rodzica: objawy przeciążenia, zasady meczu PZPN i KNVB, przypomnienia w kalendarzu, źródła.
 
 ## Uruchomienie
@@ -24,17 +24,31 @@ python3 -m http.server 8000
 
 Potem otwórz `http://localhost:8000`. Postępy zapisują się wtedy tylko w tej przeglądarce.
 
+## Strona rodzica
+
+Aplikacja i strona rodzica mogą działać z GitHub Pages (Settings, Pages, „Deploy from a branch”, katalog `/ (root)`).
+Dziecko nie potrzebuje żadnego konta:
+
+1. Rodzic otwiera `statystyki.html` i przechodzi trzy kroki: prywatne repozytorium `bramkarz-dane`, klucz tylko do niego, wklejenie klucza.
+2. Strona pokazuje kod QR. Telefon dziecka po zeskanowaniu zapisuje postępy do pliku `postepy.json` w tym prywatnym repozytorium.
+3. Strona rodzica czyta ten plik.
+
+Klucz jest tylko w przeglądarce rodzica i na telefonie dziecka. Nigdy nie zapisuj go w tym repozytorium.
+
 ## Pliki
 
 | Plik | Zawartość |
 |---|---|
 | `js/data.js` | ćwiczenia, testy, plan, rodzaje treningu, zasady meczu |
 | `js/core.js` | zapis danych, układanie treningu, reguły bezpieczeństwa, monety |
+| `js/sync.js` | wysyłanie postępów do prywatnego repozytorium rodzica |
+| `js/parent.js` | konfiguracja strony rodzica i kod QR |
 | `js/stage.js` | scena 3D i animacje, klockowa postać na ekranie startowym |
 | `js/real.js` | realistyczny bramkarz: skóra, strój, ruch |
 | `js/body.js` | siatka postaci zbudowana z modelu MakeHuman (licencja CC0 1.0) |
 | `js/app.js` | ekrany i odtwarzacz treningu |
 | `lib/three.min.js` | biblioteka three.js r128 (licencja MIT) |
+| `lib/qrcode.js` | biblioteka qrcode-generator 1.4.4 (licencja MIT) |
 
 ## Ważne
 
