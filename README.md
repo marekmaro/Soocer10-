@@ -33,6 +33,8 @@ Dziecko nie potrzebuje żadnego konta:
 2. Strona pokazuje kod QR. Telefon dziecka po zeskanowaniu zapisuje postępy do pliku `postepy.json` w tym prywatnym repozytorium.
 3. Strona rodzica czyta ten plik.
 
+Postępy ze starego adresu przenosi kopia zapasowa: „Dla rodzica”, „Dane”, „Skopiuj kopię zapasową”, a pod nowym adresem „Wczytaj kopię zapasową”.
+
 Klucz jest tylko w przeglądarce rodzica i na telefonie dziecka. Nigdy nie zapisuj go w tym repozytorium.
 
 ## Pliki
